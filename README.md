@@ -1,100 +1,69 @@
-<div align="center">
-  <img src="assets/banner.png" alt="High-Performance CUDA GPU Programming" width="100%" />
-</div>
-
-<br>
-
 # High-Performance CUDA Programming Portfolio
 
-**A comprehensive collection of GPU-accelerated algorithms, demonstrating advanced memory hierarchy optimizations and parallel computing techniques.**
+A collection of CUDA-accelerated applications demonstrating advanced GPU memory hierarchy optimizations, thread-level parallelism, and performance profiling.
 
 ## Overview
 
-This repository showcases a structured progression in mastering CUDA and GPU parallel programming. It contains multiple hands-on implementations covering various domains—from basic vector operations and image processing algorithms to highly optimized matrix multiplications and custom reduction kernels.
+This repository contains implementations of parallel algorithms optimized for NVIDIA GPUs. The primary engineering focus is on maximizing computational throughput and minimizing memory latency by strategically utilizing the CUDA memory hierarchy and execution model.
 
-The core focus of these projects is computational performance and memory efficiency. Through extensive profiling and iterative refinement, I have implemented critical techniques such as shared memory tiling, constant memory caching, thread coarsening, and loop unrolling to push hardware limits and mitigate global memory latency.
+Key optimizations implemented across these projects include:
+- **Shared memory tiling** to mitigate global memory bandwidth bottlenecks.
+- **Thread coarsening** to increase compute-to-memory-access ratios.
+- **Constant memory caching** for read-only kernel parameters.
+- **Cooperative thread arrays** to handle boundary conditions (halo regions) in multidimensional convolutions.
+- **Bank conflict resolution** and memory coalescing.
 
----
+## Projects
 
-## Technical Skills Demonstrated
+### 1. Matrix Operations: Tiling and Thread Coarsening
+Developed a series of General Matrix Multiplication (GEMM) kernels to iteratively resolve memory bottlenecks.
+- **Naive Implementation**: Served as the baseline, strictly bound by global memory throughput.
+- **Tiled Implementation**: Implemented 2D shared memory tiles. By cooperatively loading blocks of data into fast on-chip memory, global memory transactions were significantly reduced.
+- **Thread Coarsening**: Further optimized by assigning multiple output elements to a single thread, reducing the number of instructions and increasing data reuse in registers.
 
-- **Languages & Frameworks:** C, C++, CUDA C/C++
-- **Memory Optimization:** Shared Memory utilization, Constant Memory caching, L2 Cache spatial locality, Coalesced Global Memory Accesses.
-- **Compute Optimization:** Thread Coarsening, Tiled computations, Halo region caching, Warp divergence minimization.
-- **Profiling & Tooling:** NVIDIA Nsight Compute, Visual Profiler, Custom Performance Benchmarking.
-- **Algorithm Design:** Multi-dimensional Grid Computations, Image Convolutions, High-throughput Matrix Operations, Tree-based Sum Reductions.
+### 2. Image Convolutions: Halo Caching and Constant Memory
+Implemented 2D convolution filters to process large image grids.
+- **Filter Broadcasting**: Moved the convolution mask into Constant Memory, exploiting the constant cache broadcast mechanism for simultaneous thread access.
+- **Shared Memory Halo Caching**: Minimized shared memory overhead by keeping halo (boundary) cells in the L2 cache, allowing for larger block sizes and higher Streaming Multiprocessor (SM) occupancy.
 
----
+### 3. Tree-Based Reductions
+Implemented highly parallel reduction algorithms.
+- **Sum Reduction Kernel**: Replaced $O(N)$ sequential CPU addition with an $O(N/P + \log N)$ parallel tree reduction using shared memory. Addressed thread divergence and synchronized memory accesses across block boundaries.
 
-## Project Breakdown
+## Performance Analysis: Matrix Multiplication (1024x1024)
 
-### Lab 1: Multidimensional Grids & Data Processing
-Focused on establishing multi-dimensional threading logic to process grid-like structures and images.
-*   **Color to Grayscale Conversion:** Efficient processing of multi-channel pixels mapping 2D image coordinates to flattened 1D arrays.
-*   **Image Blurring:** Handled neighboring pixel averages without shared memory to establish a baseline for memory-bound execution.
-*   **Naive Matrix Multiplication:** Developed an initial benchmark for global memory-bound algorithms, establishing a baseline for future memory hierarchy optimizations.
+Continuous profiling using **NVIDIA Nsight Compute** drove the optimization process. The following data illustrates the latency reduction achieved by moving from a purely global memory-bound state to an optimized shared memory architecture.
 
-### Lab 2: Tiling & Shared Memory Architecture
-Implemented advanced Matrix Multiplication architectures utilizing on-chip memory to heavily alleviate the Global Memory bottlenecks observed in Lab 1.
-*   **Tiled Matrix Multiplication:** Reduced redundant global memory reads by cooperatively loading data tiles into fast Shared Memory, significantly lowering the Global Memory throughput requirements.
-*   **Coarsened Matrix Multiplication:** Reused Shared Memory tiles across multiple thread outputs using Thread Coarsening, decreasing instruction count and boosting overall cache efficiency.
-
-### Lab 3: Convolutions & Image Processing
-Explored 2D Convolutions with heavy emphasis on data reuse and cache optimizations.
-*   **Constant Memory Filter:** Placed the read-only convolution filter inside Constant Memory to exploit hardware broadcasting capabilities.
-*   **Tiled 2D Convolution:** Addressed input data redundancy by loading input tiles and boundary regions (halos) into shared memory cooperatively across the block.
-*   **Halo Caching Convolution:** Optimized the shared memory footprint by explicitly relying on L2 cache spatial locality for halo regions, allowing higher multiprocessor occupancy by only loading the core tile into Shared Memory.
-
-### Lab 4: Parallel GPU Reductions
-Explored hierarchical and tree-based parallel algorithms.
-*   **Sum Reduction Kernel:** Designed an optimized sum reduction of an arbitrary 1D list using shared memory tree reductions, effectively lowering $O(N)$ sequential operations down to $O(N/P + \log N)$ parallel steps.
-
----
-
-## Performance Optimization Metrics
-
-One of the highlights of this repository is the iterative optimization of Matrix Operations. By carefully managing the memory hierarchy (Global Memory vs. Shared Memory vs. Registers) and analyzing execution traces, significant latency reductions were achieved alongside higher Streaming Multiprocessor (SM) utilization.
-
-### Matrix Multiplication Benchmark (1024x1024 Matrices)
-
-| Implementation Strategy | Execution Time | Relative Speedup | Memory / Compute Bottleneck Addressed |
+| Kernel Architecture | Execution Time | Speedup | Primary Bottleneck Mitigated |
 | :--- | :---: | :---: | :--- |
-| **Naive Matrix Multiplication** | **7.54 ms** | 1.00x | Purely Global Memory Bound (~95% Throughput) |
-| **Tiled Matrix Multiplication** | **6.00 ms** | 1.25x | Resolved redundant global memory loads via Shared Memory. |
-| **Coarsened Matrix Multiplication** | **5.80 ms** | 1.30x | Lowered Memory I/O instruction traffic by computing multiple outputs per thread. |
+| **Naive Global Memory** | 7.54 ms | 1.00x | None (Baseline) |
+| **Shared Memory Tiling** | 6.00 ms | 1.25x | Redundant global memory loads |
+| **Thread Coarsened Tiling**| 5.80 ms | 1.30x | Memory I/O instruction queue stalls |
 
 ```text
-Execution Time Profiling (Lower is Better)
-
-Naive MM        ██████████████████████████████████████████ 7.54ms
-Tiled MM        █████████████████████████████████ 6.00ms
-Coarsened MM    ████████████████████████████████ 5.80ms
+Execution Latency (Lower is Better)
+Naive            ██████████████████████████████████████████ 7.54 ms
+Tiled            █████████████████████████████████ 6.00 ms
+Coarsened        ████████████████████████████████ 5.80 ms
 ```
-*(Data captured utilizing NVIDIA Nsight Compute)*
 
----
+## Technical Environment
+
+- **Languages:** C, C++, CUDA C++
+- **Build System:** CMake, Make
+- **Profiling Tools:** NVIDIA Nsight Compute (ncu), Visual Profiler
 
 ## Build Instructions
 
-Each sub-project uses `CMake` for build generation. Inside any of the lab directories, use the following commands to build the executable targets:
+Each directory operates as an independent CMake project.
 
 ```bash
-mkdir build
-cd build
+mkdir build && cd build
 cmake ..
 make
 ```
 
-### Executing Test Suites
-
-Automated testing scripts (`run_tests.sh`) are provided for each sub-project to easily verify algorithm correctness against golden CPU implementations.
-
+To run correctness tests against golden CPU implementations:
 ```bash
 bash run_tests.sh
 ```
-
----
-
-<div align="center">
-  <i>"Fast code requires a deep understanding of not just the algorithm, but the hardware it executes on."</i>
-</div>
