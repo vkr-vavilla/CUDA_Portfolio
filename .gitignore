@@ -1,0 +1,26 @@
+# Build artifacts
+build/
+bin/
+*.o
+*.a
+*.so
+
+# Executables
+rgb2gray
+blur
+matmul
+conv
+reduce
+
+# Profiler outputs and massive files
+*.ncu-rep
+*.nvvp
+*.sqlite
+slurm-*.out
+
+# Mac/OSX
+.DS_Store
+
+# Editor files
+.vscode/
+.idea/
